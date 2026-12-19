@@ -412,7 +412,7 @@ namespace HelloCleanUp
             Out("  /dry-run                           только показать, что изменится; ничего не менять");
             Out("  /norestorepoint                    не создавать точку восстановления перед твиками");
             Out("  /log:путь                          куда писать журнал (по умолчанию " + Path.Combine(BackupStore.Folder, "logs") + ")");
-            Out("  /list                              список id твиков и пунктов чистки");
+            Out("  /list                              список id твиков, пунктов чистки и приложений — и что из этого уже сделано");
             Out("  /update                            скачать и установить новую версию, если она вышла");
             Out("  /?                                 эта справка");
             Out("");
@@ -428,8 +428,14 @@ namespace HelloCleanUp
 
         private static void PrintList(IList<Tweak> tweaks, IList<CleanTarget> targets, IList<AppEntry> apps)
         {
-            Out("Твики (/tweaks, /revert), * — входит в recommended:");
-            foreach (var t in tweaks) Out("  " + (t.Recommended ? "* " : "  ") + t.Id.PadRight(24) + t.Title);
+            Out("Твики (/tweaks, /revert), * — входит в recommended, = — уже применено на этом компьютере, ~ — применено частично:");
+            foreach (var t in tweaks)
+            {
+                TweakState state;
+                try { state = t.GetState(); } catch { state = TweakState.NotApplied; }
+                var mark = state == TweakState.Applied ? "=" : state == TweakState.Partial ? "~" : " ";
+                Out("  " + (t.Recommended ? "*" : " ") + mark + " " + t.Id.PadRight(23) + t.Title);
+            }
             Out("");
             Out("Чистка (/clean), * — входит в recommended:");
             foreach (var t in targets) Out("  " + (t.Recommended ? "* " : "  ") + t.Id.PadRight(24) + t.Title);

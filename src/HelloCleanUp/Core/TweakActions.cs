@@ -384,7 +384,9 @@ namespace HelloCleanUp.Core
             if (e == null) { log("  задача " + _task + ": нет в этой системе, пропуск"); return; }
             backup.RememberOnce(Key, e.Value ? "1" : "0");
             var code = Shell.Run(Shell.System32("schtasks.exe"), "/Change /TN \"" + _task + "\" /Disable", 30000);
-            log("  задача " + _task + (code == 0 ? ": отключена" : ": не удалось отключить (код " + code + ")"));
+            // Thrown, not just logged, so the failure is counted (window status, exit code 1 in the console).
+            if (code != 0) throw new InvalidOperationException("задача " + _task + ": не удалось отключить (код " + code + ")");
+            log("  задача " + _task + ": отключена");
         }
 
         public void Revert(BackupStore backup, Action<string> log)

@@ -127,6 +127,9 @@ namespace HelloCleanUp.Core
                 new AppEntry("todo", "Microsoft To Do",
                     "Списки дел, синхронизируются с учётной записью Microsoft.",
                     false, "Microsoft.Todos"),
+                new AppEntry("journal", "Microsoft Journal",
+                    "Рукописные заметки для пера. Ставится на некоторые ноутбуки и планшеты.",
+                    false, "Microsoft.MicrosoftJournal"),
                 new AppEntry("sticky-notes", "Записки",
                     "Заметки-стикеры на рабочем столе.",
                     false, "Microsoft.MicrosoftStickyNotes"),
@@ -175,6 +178,12 @@ namespace HelloCleanUp.Core
                 new AppEntry("prime-video", "Prime Video",
                     "Windows иногда ставит его сама как рекламу. Если пользуешься — не отмечай.",
                     false, "AmazonVideo.PrimeVideo"),
+                new AppEntry("netflix", "Netflix",
+                    "Windows иногда ставит его сама как рекламу. Если пользуешься — не отмечай.",
+                    false, "4DF9E0F8.Netflix"),
+                new AppEntry("linkedin", "LinkedIn",
+                    "Windows иногда ставит его сама как рекламу. Если пользуешься — не отмечай.",
+                    false, "7EE7776C.LinkedInforWindows"),
             };
         }
     }

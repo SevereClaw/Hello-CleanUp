@@ -127,7 +127,7 @@ namespace HelloCleanUp.Core
                     }),
 
                 Folders("browser-cache", "Кэш браузеров",
-                    "Только кэш страниц и шейдеров в Chrome, Edge, Яндекс Браузере, Brave, Opera и Firefox. Пароли, куки и история не трогаются. Лучше закрыть браузеры перед очисткой.",
+                    "Только кэш страниц и шейдеров в Chrome, Edge, Яндекс Браузере, Brave, Vivaldi, Opera и Firefox. Пароли, куки и история не трогаются. Лучше закрыть браузеры перед очисткой.",
                     false, BrowserCacheDirs),
 
                 Folders("shader-cache", "Кэш шейдеров видеокарты",
@@ -157,6 +157,14 @@ namespace HelloCleanUp.Core
                         log(hr == 0 || size == 0 ? "  корзина пуста" : "  не удалось очистить корзину (0x" + hr.ToString("X8") + ")");
                         return hr == 0 ? size : 0;
                     }),
+
+                new CleanTarget("windows-old", "Предыдущая установка Windows (Windows.old)",
+                    "Папка, которая остаётся после обновления или переустановки Windows поверх старой. После очистки вернуться к прошлой версии Windows " +
+                    "будет нельзя. Если переустанавливал систему без форматирования, там могут лежать твои старые файлы (Windows.old\\Users) — сначала забери нужное. " +
+                    "Удаляется штатной «Очисткой диска» Windows.",
+                    false,
+                    () => FileWiper.SizeOfDir(WindowsOld),
+                    CleanWindowsOld),
 
                 new CleanTarget("component-store", "Хранилище компонентов (WinSxS)",
                     "Штатная очистка DISM: удаляет старые версии системных файлов, заменённые обновлениями. Может идти 5–15 минут, размер заранее не узнать.",
@@ -208,6 +216,79 @@ namespace HelloCleanUp.Core
             {
                 yield return Path.Combine(ff, "cache2");
             }
+        }
+
+        // ---------------------------------------------------------------- Windows.old
+
+        private static string WindowsOld
+        {
+            get { return Path.Combine(Path.GetPathRoot(WinDir), "Windows.old"); }
+        }
+
+        private const string VolumeCaches = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\VolumeCaches";
+        private const string PreviousInstallations = "Previous Installations";
+
+        /// <summary>
+        /// Windows.old belongs to TrustedInstaller, so it can't simply be deleted. Disk Cleanup's own
+        /// "Previous Installations" handler does it: mark only that handler for a /sagerun profile, run it, unmark it.
+        /// </summary>
+        private static long CleanWindowsOld(Action<string> log)
+        {
+            var dir = WindowsOld;
+            if (!Directory.Exists(dir)) { log("  папки " + dir + " нет — убирать нечего"); return 0; }
+
+            var cleanmgr = Shell.System32("cleanmgr.exe");
+            if (!File.Exists(cleanmgr)) { log("  в этой Windows нет «Очистки диска» (cleanmgr.exe) — " + dir + " не тронута"); return 0; }
+
+            var before = FileWiper.SizeOfDir(dir);
+            using (var hklm = Microsoft.Win32.RegistryKey.OpenBaseKey(Microsoft.Win32.RegistryHive.LocalMachine, Microsoft.Win32.RegistryView.Registry64))
+            using (var caches = hklm.OpenSubKey(VolumeCaches, false))
+            {
+                if (caches == null || Array.IndexOf(caches.GetSubKeyNames(), PreviousInstallations) < 0)
+                {
+                    log("  в «Очистке диска» нет пункта для прошлой установки Windows — " + dir + " не тронута");
+                    return 0;
+                }
+
+                // A /sagerun profile number no other handler uses, so exactly one thing gets cleaned.
+                var names = caches.GetSubKeyNames();
+                int profile = -1;
+                for (int n = 4217; n < 4317 && profile < 0; n++)
+                {
+                    var flag = "StateFlags" + n.ToString("0000");
+                    bool used = false;
+                    foreach (var name in names)
+                    {
+                        using (var k = caches.OpenSubKey(name, false))
+                            if (k != null && k.GetValue(flag) != null) { used = true; break; }
+                    }
+                    if (!used) profile = n;
+                }
+                if (profile < 0) { log("  не нашёл свободный номер профиля «Очистки диска» — " + dir + " не тронута"); return 0; }
+
+                var stateFlags = "StateFlags" + profile.ToString("0000");
+                using (var handler = hklm.OpenSubKey(VolumeCaches + "\\" + PreviousInstallations, true))
+                {
+                    if (handler == null) { log("  не удалось открыть настройки «Очистки диска» — " + dir + " не тронута"); return 0; }
+                    handler.SetValue(stateFlags, 2, Microsoft.Win32.RegistryValueKind.DWord);
+                    try
+                    {
+                        log("  запускаю «Очистку диска» для " + dir + ", это может занять несколько минут…");
+                        string output;
+                        var code = Shell.Run(cleanmgr, "/sagerun:" + profile, out output, 60 * 60 * 1000);
+                        if (code != 0) log("  «Очистка диска» вернула код " + code);
+                    }
+                    finally
+                    {
+                        handler.DeleteValue(stateFlags, false);
+                    }
+                }
+            }
+
+            var after = FileWiper.SizeOfDir(dir);
+            var freed = Math.Max(0, before - after);
+            log("  " + dir + " — " + FileWiper.Pretty(freed) + (Directory.Exists(dir) && after > 0 ? ", осталось " + FileWiper.Pretty(after) : ""));
+            return freed;
         }
 
         private static IEnumerable<string> SafeSubdirs(string path)

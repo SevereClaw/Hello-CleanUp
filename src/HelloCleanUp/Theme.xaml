@@ -197,7 +197,11 @@
     <!-- ============================================================ card row (whole card is the checkbox) -->
     <Style x:Key="CardCheck" TargetType="CheckBox">
         <Setter Property="Cursor" Value="Hand" />
-        <Setter Property="Focusable" Value="False" />
+        <!-- Tab moves between cards, Space toggles; the focused card gets a pink border instead of the dotted frame. -->
+        <Setter Property="Focusable" Value="True" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="AutomationProperties.Name" Value="{Binding Title}" />
+        <Setter Property="AutomationProperties.HelpText" Value="{Binding Description}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="CheckBox">
@@ -238,6 +242,9 @@
                             <Setter TargetName="Stitch" Property="Visibility" Value="Visible" />
                             <Setter TargetName="CardBorder" Property="BorderBrush" Value="{StaticResource PinkDim}" />
                             <Setter TargetName="Box" Property="Stroke" Value="{StaticResource Pink}" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="CardBorder" Property="BorderBrush" Value="{StaticResource Pink}" />
                         </Trigger>
 
                         <DataTrigger Binding="{Binding StatusKind}" Value="applied">
