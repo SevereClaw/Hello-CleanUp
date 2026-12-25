@@ -1,10 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Threading;
 using HelloCleanUp.Core;
 
 namespace HelloCleanUp
@@ -20,6 +22,7 @@ namespace HelloCleanUp
         private sealed class Options
         {
             public string Tweaks, Clean, Revert, Apps, LogPath;
+            public int LoadSeconds;
             public bool DryRun, List, Help, NoRestorePoint, Update, Deprovision;
         }
 
@@ -74,6 +77,14 @@ namespace HelloCleanUp
                 if (o.Tweaks != null || o.Clean != null || o.Revert != null || o.Apps != null || o.DryRun)
                     return BadArgs("/update указывается отдельно, без других действий");
                 return SelfUpdate(o);
+            }
+
+            if (o.LoadSeconds > 0)
+            {
+                if (o.Tweaks != null || o.Clean != null || o.Revert != null || o.Apps != null)
+                    return BadArgs("/load указывается отдельно, без других действий");
+                if (o.LogPath != null) OpenLog(o.LogPath);
+                return PrintLoad(o.LoadSeconds);
             }
 
             if (o.Tweaks == null && o.Clean == null && o.Revert == null && o.Apps == null)
@@ -314,6 +325,49 @@ namespace HelloCleanUp
             return ExitOk;
         }
 
+        private const int DefaultLoadSeconds = 15;
+
+        /// <summary>Measures for the given time, then prints the heaviest programs with advice. Changes nothing.</summary>
+        private static int PrintLoad(int seconds)
+        {
+            Out("Измеряю нагрузку " + seconds + " с…");
+            var monitor = new LoadMonitor(seconds, seconds * 0.6);
+            var clock = Stopwatch.StartNew();
+            var s = monitor.Sample();
+            while (clock.Elapsed.TotalSeconds < seconds || !s.Ready)
+            {
+                Thread.Sleep(1000);
+                s = monitor.Sample();
+            }
+
+            Out("Процессор: " + s.Cpu.ToString("0") + "%. Память: " + FileWiper.Pretty(s.MemoryUsed) + " из " + FileWiper.Pretty(s.MemoryTotal) +
+                " (" + s.MemoryPercent.ToString("0") + "%).");
+            Out("");
+            Out("Больше всего нагружают (! — нагрузка высокая):");
+            var ranked = s.Groups.OrderByDescending(LoadAdvisor.Score).ToList();
+            foreach (var g in ranked.Take(10))
+            {
+                var reasons = LoadAdvisor.Reasons(g, s);
+                Out("  " + (reasons != LoadReason.None ? "! " : "  ") + g.Title + "  [" + g.Image + "] — " + LoadAdvisor.Numbers(g));
+            }
+            Out("");
+            var heavy = ranked.Where(g => LoadAdvisor.Reasons(g, s) != LoadReason.None).ToList();
+            if (heavy.Count == 0)
+            {
+                Out("Ничего сильно не нагружает компьютер.");
+                return ExitOk;
+            }
+            Out("Что можно сделать:");
+            foreach (var g in heavy)
+            {
+                var reasons = LoadAdvisor.Reasons(g, s);
+                Out("▸ " + g.Title + " " + LoadAdvisor.Describe(reasons));
+                Out("  " + LoadAdvisor.Advice(g, reasons));
+            }
+            Out("Закрыть программу, снизить ей приоритет или убрать из автозагрузки можно в окне: страница «Нагрузка».");
+            return ExitOk;
+        }
+
         private static bool TryParse(string[] args, out Options o, out string error)
         {
             o = new Options();
@@ -356,6 +410,14 @@ namespace HelloCleanUp
                         o.Update = true; break;
                     case "apps":
                         o.Apps = string.IsNullOrEmpty(value) ? "recommended" : value; break;
+                    case "load":
+                        o.LoadSeconds = DefaultLoadSeconds;
+                        if (!string.IsNullOrEmpty(value) && (!int.TryParse(value, out o.LoadSeconds) || o.LoadSeconds < 3 || o.LoadSeconds > 600))
+                        {
+                            error = "для /load нужно число секунд от 3 до 600: /load:30";
+                            return false;
+                        }
+                        break;
                     case "deprovision":
                         o.Deprovision = true; break;
                     case "quiet":
@@ -412,6 +474,7 @@ namespace HelloCleanUp
             Out("  /dry-run                           только показать, что изменится; ничего не менять");
             Out("  /norestorepoint                    не создавать точку восстановления перед твиками");
             Out("  /log:путь                          куда писать журнал (по умолчанию " + Path.Combine(BackupStore.Folder, "logs") + ")");
+            Out("  /load[:секунды]                    измерить, какие программы нагружают компьютер, и показать советы (по умолчанию " + DefaultLoadSeconds + " с)");
             Out("  /list                              список id твиков и пунктов чистки");
             Out("  /update                            скачать и установить новую версию, если она вышла");
             Out("  /?                                 эта справка");
