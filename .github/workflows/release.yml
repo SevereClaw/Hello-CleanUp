@@ -82,10 +82,44 @@ jobs:
             Write-Host '::notice::На раннере нет Центра отзывов — проверка удаления и возврата пропущена'
           }
 
+          # Real apply → revert cycle for tweaks (registry values, a service, scheduled tasks): after the revert
+          # every tweak must be in exactly the state it was before. Windows Server has no restore points.
+          function Get-TweakMark([string]$log, [string]$id) {
+            $m = Select-String -Path $log -Pattern ('^\S+\s+[* ]([=~ ]) ' + [regex]::Escape($id) + '\s') | Select-Object -First 1
+            if (-not $m) { throw "в /list нет твика $id" }
+            return $m.Matches[0].Groups[1].Value
+          }
+          $cycle = @('feedback', 'telemetry-service', 'telemetry-tasks', 'start-web-search')
+          $before = @{}; foreach ($id in $cycle) { $before[$id] = Get-TweakMark $list $id }
+          Invoke-Cli @("/tweaks:$($cycle -join ',')", '/norestorepoint') 'tweaks-apply' | Out-Null
+          $applied = Invoke-Cli @('/list') 'list-after-tweaks'
+          foreach ($id in $cycle) {
+            if ((Get-TweakMark $applied $id) -ne '=') { throw "твик $id не применился полностью" }
+          }
+          Invoke-Cli @("/revert:$($cycle -join ',')") 'tweaks-revert' | Out-Null
+          $reverted = Invoke-Cli @('/list') 'list-after-revert'
+          foreach ($id in $cycle) {
+            $mark = Get-TweakMark $reverted $id
+            if ($mark -ne $before[$id]) { throw "твик $id после отката в состоянии «$mark», а был «$($before[$id])»" }
+          }
+          Write-Host 'Применение и откат твиков работают.'
+
+      # Starts the window itself: fails if it closes or shows an error box, and screenshots every page.
+      - name: Smoke test (window)
+        shell: powershell
+        run: .github/scripts/smoke-window.ps1 -Exe out/HelloCleanUp.exe -Shots out/screenshots
+
       # The load page end to end: measuring, closing, priority, startup with rollback, the window itself.
       - name: Load page test
         shell: powershell
         run: .github/scripts/test-load.ps1 -Exe out/HelloCleanUp.exe -Out "$env:RUNNER_TEMP/load-test"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: out/screenshots
+          if-no-files-found: ignore
 
       - uses: actions/upload-artifact@v4
         if: always()

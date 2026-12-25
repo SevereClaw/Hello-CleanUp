@@ -335,6 +335,15 @@ namespace HelloCleanUp
                     MessageBoxButton.YesNo, MessageBoxImage.Question);
                 if (answer != MessageBoxResult.Yes) return;
             }
+            if (selected.Any(r => r.Target.Id == "windows-old" && r.Size != 0))
+            {
+                var answer = MessageBox.Show(this,
+                    "Папка Windows.old будет удалена насовсем, и вернуться к прошлой версии Windows станет нельзя.\n\n" +
+                    "Если ты переустанавливал Windows без форматирования, в Windows.old\\Users могут лежать твои старые файлы. " +
+                    "Всё нужное оттуда забрал?",
+                    "Hello, CleanUp.", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+                if (answer != MessageBoxResult.Yes) return;
+            }
 
             await RunBusy("Убираю…", () =>
             {
@@ -436,14 +445,23 @@ namespace HelloCleanUp
                     }
                 }
 
+                int errors = 0;
                 foreach (var row in selected)
                 {
                     Status("Применяю: " + row.Title + "…");
-                    row.Tweak.Apply(_backup, Log);
+                    errors += row.Tweak.Apply(_backup, Log);
                 }
                 RefreshTweakStates();
-                Log("Готово. Часть изменений вступит в силу после перезапуска проводника или перезагрузки.");
-                Status("Готово. Некоторые изменения заработают после перезагрузки.");
+                if (errors == 0)
+                {
+                    Log("Готово. Часть изменений вступит в силу после перезапуска проводника или перезагрузки.");
+                    Status("Готово. Некоторые изменения заработают после перезагрузки.");
+                }
+                else
+                {
+                    Log("Готово, но не всё: ошибок — " + errors + ". Остальное применено; что не получилось — выше.");
+                    Status("Применил не всё: ошибок — " + errors + ". Подробности в журнале.");
+                }
             });
         }
 
@@ -458,9 +476,12 @@ namespace HelloCleanUp
             await RunBusy("Откатываю…", () =>
             {
                 Log("— Откат выбранного —");
-                foreach (var row in selected) row.Tweak.Revert(_backup, Log);
+                int errors = 0;
+                foreach (var row in selected) errors += row.Tweak.Revert(_backup, Log);
                 RefreshTweakStates();
-                Status("Откатил выбранное.");
+                Status(errors == 0
+                    ? "Откатил выбранное."
+                    : "Откатил не всё: ошибок — " + errors + ". Подробности в журнале.");
             });
         }
 

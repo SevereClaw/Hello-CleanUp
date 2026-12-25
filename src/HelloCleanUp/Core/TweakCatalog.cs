@@ -19,10 +19,11 @@ namespace HelloCleanUp.Core
             {
                 new Tweak("telemetry-level",
                     "Минимум диагностических данных",
-                    "Политика «AllowTelemetry = 0»: Windows отправляет только обязательный минимум (на Home/Pro это уровень «Необходимые»).",
+                    "Политика «AllowTelemetry = 0»: Windows отправляет только обязательный минимум (на Home/Pro это уровень «Необходимые»), и без имени компьютера.",
                     true,
                     RegAction.Dword(DataCollectionPolicy, "AllowTelemetry", 0),
-                    RegAction.Dword(@"HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\DataCollection", "AllowTelemetry", 0)),
+                    RegAction.Dword(@"HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\DataCollection", "AllowTelemetry", 0),
+                    RegAction.Dword(DataCollectionPolicy, "AllowDeviceNameInTelemetry", 0)),
 
                 new Tweak("telemetry-service",
                     "Служба телеметрии",
@@ -74,14 +75,16 @@ namespace HelloCleanUp.Core
 
                 new Tweak("settings-suggestions",
                     "Подсказки в Параметрах и после обновлений",
-                    "Без «Давайте завершим настройку устройства», экрана приветствия после обновлений и предложений в приложении «Параметры».",
+                    "Без «Давайте завершим настройку устройства», экрана приветствия после обновлений, «советов и рекомендаций» в уведомлениях и предложений в приложении «Параметры».",
                     true,
+                    RegAction.Dword(CDM, "SubscribedContent-338389Enabled", 0),
                     RegAction.Dword(CDM, "SubscribedContent-338393Enabled", 0),
                     RegAction.Dword(CDM, "SubscribedContent-353694Enabled", 0),
                     RegAction.Dword(CDM, "SubscribedContent-353696Enabled", 0),
                     RegAction.Dword(CDM, "SubscribedContent-310093Enabled", 0),
                     RegAction.Dword(CDM, "SoftLandingEnabled", 0),
-                    RegAction.Dword(@"HKCU\Software\Microsoft\Windows\CurrentVersion\UserProfileEngagement", "ScoobeSystemSettingEnabled", 0)),
+                    RegAction.Dword(@"HKCU\Software\Microsoft\Windows\CurrentVersion\UserProfileEngagement", "ScoobeSystemSettingEnabled", 0),
+                    RegAction.Dword(@"HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Explorer", "AllowOnlineTips", 0)),
 
                 new Tweak("lockscreen-tips",
                     "Советы и «факты» на экране блокировки",
@@ -98,10 +101,12 @@ namespace HelloCleanUp.Core
 
                 new Tweak("start-web-search",
                     "Bing и веб-результаты в поиске Пуска",
-                    "Поиск в Пуске ищет только на компьютере: без результатов Bing, «популярного сейчас» и подсказок из интернета.",
+                    "Поиск в Пуске ищет только на компьютере: без результатов Bing, «популярного сейчас», подсказок из интернета и «Главного в поиске» (картинки и подборки дня).",
                     true,
                     RegAction.Dword(@"HKCU\Software\Policies\Microsoft\Windows\Explorer", "DisableSearchBoxSuggestions", 1),
-                    RegAction.Dword(@"HKCU\Software\Microsoft\Windows\CurrentVersion\Search", "BingSearchEnabled", 0)),
+                    RegAction.Dword(@"HKCU\Software\Microsoft\Windows\CurrentVersion\Search", "BingSearchEnabled", 0),
+                    RegAction.Dword(@"HKCU\Software\Microsoft\Windows\CurrentVersion\SearchSettings", "IsDynamicSearchBoxEnabled", 0),
+                    RegAction.Dword(@"HKLM\SOFTWARE\Policies\Microsoft\Windows\Windows Search", "EnableDynamicContentInWSB", 0)),
 
                 new Tweak("widgets-feed",
                     "Новости и виджеты на панели задач",
@@ -118,11 +123,13 @@ namespace HelloCleanUp.Core
                     RegAction.Dword(ExplorerAdv, "ShowCopilotButton", 0)),
 
                 new Tweak("recall",
-                    "Recall — снимки экрана для ИИ",
-                    "Запрещает Recall сохранять снимки экрана. Работает только на Copilot+ PC; на остальных компьютерах ничего не меняет.",
+                    "Recall и Click to Do — ИИ поверх экрана",
+                    "Запрещает Recall сохранять снимки экрана и отключает Click to Do, который разбирает содержимое экрана. Работает только на Copilot+ PC; на остальных компьютерах ничего не меняет.",
                     true,
                     RegAction.Dword(@"HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsAI", "DisableAIDataAnalysis", 1),
-                    RegAction.Dword(@"HKCU\Software\Policies\Microsoft\Windows\WindowsAI", "DisableAIDataAnalysis", 1)),
+                    RegAction.Dword(@"HKCU\Software\Policies\Microsoft\Windows\WindowsAI", "DisableAIDataAnalysis", 1),
+                    RegAction.Dword(@"HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsAI", "DisableClickToDo", 1),
+                    RegAction.Dword(@"HKCU\Software\Policies\Microsoft\Windows\WindowsAI", "DisableClickToDo", 1)),
 
                 new Tweak("activity-history",
                     "История действий",
@@ -148,6 +155,12 @@ namespace HelloCleanUp.Core
                     RegAction.Dword(@"HKCU\Software\Microsoft\InputPersonalization\TrainedDataStore", "HarvestContacts", 0),
                     RegAction.Dword(@"HKCU\Software\Microsoft\Personalization\Settings", "AcceptedPrivacyPolicy", 0),
                     RegAction.Dword(@"HKCU\Software\Microsoft\Input\TIPC", "Enabled", 0)),
+
+                new Tweak("online-speech",
+                    "Онлайн-распознавание речи",
+                    "Голос не отправляется в Microsoft для распознавания. Выключено по умолчанию: без него не работает голосовой ввод Win+H и диктовка в приложениях.",
+                    false,
+                    RegAction.Dword(@"HKCU\Software\Microsoft\Speech_OneCore\Settings\OnlineSpeechPrivacy", "HasAccepted", 0)),
 
                 new Tweak("error-reporting",
                     "Отправка отчётов об ошибках",
