@@ -157,6 +157,25 @@ try {
     $gr = [Drawing.Graphics]::FromImage($bmp); $gr.CopyFromScreen($v.Location, [Drawing.Point]::Empty, $v.Size)
     $bmp.Save((Join-Path $Out $name)); $gr.Dispose(); $bmp.Dispose()
   }
+  # Everything on the page must fit into the window, top to bottom, without covering each other.
+  function Check-Layout([string]$when) {
+    $win = $w.Current.BoundingRectangle
+    $box = @{}
+    foreach ($id in 'LoadCpuText', 'LoadMemoryText', 'LoadList', 'LoadAdviceTitle', 'LoadAdviceText', 'LoadCloseButton', 'LoadPriorityButton', 'LoadStartupButton', 'LoadFolderButton', 'BackgroundCheck') {
+      $e = Find $w AutomationIdProperty $id
+      if (-not $e) { throw "ПРОВАЛ: на странице нет $id" }
+      $b = $e.Current.BoundingRectangle; $box[$id] = $b
+      Write-Host ("    {0,-20} x {1,5:0}..{2,-5:0} y {3,4:0}..{4,-4:0} {5}" -f $id, ($b.Left - $win.Left), ($b.Right - $win.Left), ($b.Top - $win.Top), ($b.Bottom - $win.Top), $e.Current.Name)
+      if ($b.IsEmpty -or $b.Width -lt 5 -or $b.Height -lt 5 -or $b.Left -lt $win.Left -or $b.Right -gt $win.Right -or $b.Top -lt $win.Top -or $b.Bottom -gt $win.Bottom) { throw "ПРОВАЛ: $id не помещается в окно ($when)" }
+    }
+    $order = 'LoadCpuText', 'LoadList', 'LoadAdviceTitle', 'LoadAdviceText', 'LoadCloseButton', 'BackgroundCheck'
+    for ($i = 1; $i -lt $order.Count; $i++) {
+      if ($box[$order[$i]].Top -lt $box[$order[$i - 1]].Bottom - 1) { throw "ПРОВАЛ: $($order[$i]) перекрывает $($order[$i - 1]) ($when)" }
+    }
+    Check ($box['LoadCpuText'].Right -le $box['LoadMemoryText'].Left + 1) "цифры в шапке не перекрываются ($when)"
+    Check ($box['LoadList'].Height -ge 120) "список достаточно высокий: $([int]$box['LoadList'].Height) ($when)"
+    Check $true "вёрстка в порядке, окно $([int]$win.Width)×$([int]$win.Height) ($when)"
+  }
   $select = [Windows.Automation.SelectionItemPattern]::Pattern
   $toggle = [Windows.Automation.TogglePattern]::Pattern
 
@@ -169,6 +188,14 @@ try {
   Wait-For { (Find $w AutomationIdProperty 'LoadStartupButton').Current.IsEnabled } 'кнопка автозагрузки доступна' | Out-Null
   Wait-For { (Find $w AutomationIdProperty 'NavLoad').Current.Name -like 'Нагрузка · *' } 'в меню видно, что есть нагрузка' | Out-Null
   Save-Screen 'load-page.png'
+  Check-Layout 'обычный размер'
+  $size = $w.GetCurrentPattern([Windows.Automation.TransformPattern]::Pattern)
+  $full = $w.Current.BoundingRectangle
+  $size.Resize(100, 100) # Windows stops at the window's minimum size
+  Start-Sleep 2
+  Save-Screen 'load-page-min.png'
+  Check-Layout 'минимальный размер'
+  $size.Resize($full.Width, $full.Height)
   (Find $w AutomationIdProperty 'LoadPriorityButton').GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
   Wait-For { $p.Refresh(); $p.PriorityClass -eq 'BelowNormal' } 'кнопка снизила приоритет' | Out-Null
   Wait-For { (Find $w AutomationIdProperty 'LoadPriorityButton').Current.Name -eq 'Вернуть приоритет' } 'кнопка предлагает вернуть приоритет' | Out-Null
