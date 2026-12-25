@@ -96,7 +96,7 @@ try {
   [Win]::Fit($main.Handle)
 
   $root = [System.Windows.Automation.AutomationElement]::FromHandle($main.Handle)
-  foreach ($page in 'NavClean', 'NavTweaks', 'NavApps', 'NavLog') {
+  foreach ($page in 'NavClean', 'NavTweaks', 'NavApps', 'NavLoad', 'NavLog') {
     $cond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::AutomationIdProperty, $page)
     $nav = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cond)
     if (-not $nav) { throw "в окне нет кнопки $page" }

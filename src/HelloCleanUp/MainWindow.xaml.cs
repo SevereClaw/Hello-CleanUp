@@ -38,6 +38,7 @@ namespace HelloCleanUp
             CleanList.ItemsSource = _cleanRows;
             TweakList.ItemsSource = _tweakRows;
             AppList.ItemsSource = _appRows;
+            InitLoadPage();
 
             Grain.Fill = MakeGrain();
             StateChanged += OnStateChanged;
@@ -52,6 +53,7 @@ namespace HelloCleanUp
                 }
                 WarnIfOtherAccount();
                 CheckForUpdateAsync();
+                WatchLoadAsync();
                 await RunBusy("Смотрю, что можно убрать…", () =>
                 {
                     ScanAll();
@@ -122,6 +124,7 @@ namespace HelloCleanUp
                 return;
             }
             _update = null;
+            ExitForReal();
             try
             {
                 Updater.Restart();
@@ -189,6 +192,7 @@ namespace HelloCleanUp
             PageClean.Visibility = NavClean.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
             PageTweaks.Visibility = NavTweaks.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
             PageApps.Visibility = NavApps.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+            PageLoad.Visibility = NavLoad.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
             PageLog.Visibility = NavLog.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
             if (NavLog.IsChecked == true) UpdateBackupInfo();
         }
@@ -256,6 +260,7 @@ namespace HelloCleanUp
             ReloadAppsButton.IsEnabled = on;
             RemoveAppsButton.IsEnabled = on;
             RevertAppsButton.IsEnabled = on;
+            UpdateLoadActions(on);
         }
 
         private void OnUi(Action a) { Dispatcher.Invoke(a); }
@@ -662,6 +667,7 @@ namespace HelloCleanUp
                 Log("— Откат всего —");
                 var left = Rollback.RevertAll(_backup, Log, storeLinks);
                 RefreshTweakStates();
+                RefreshStartup(); // startup switches were reverted too
                 LoadApps(AppChecks.Clear);
                 if (left == 0)
                 {

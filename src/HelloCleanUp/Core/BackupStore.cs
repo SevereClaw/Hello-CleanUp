@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Threading;
 
 namespace HelloCleanUp.Core
 {
@@ -14,6 +15,10 @@ namespace HelloCleanUp.Core
     /// Keys: "reg|HKLM\path|name", "reg|HKU\{SID}\path|name" (per-user values), "svc|name", "task|\path".
     /// v1.0 wrote per-user values as "reg|HKCU\..." without a SID; those are migrated on load to the
     /// account the program runs as.
+    ///
+    /// The program can sit in the tray for days while a script runs a second copy, so the file is re-read whenever
+    /// another copy has changed it, and only one copy writes at a time. Otherwise the last writer would erase
+    /// the other's original values.
     /// </summary>
     public sealed class BackupStore
     {
@@ -23,6 +28,9 @@ namespace HelloCleanUp.Core
 
         /// <summary>True when the file exists but could not be read: nothing may be written, or the backup would be lost.</summary>
         private bool _unreadable;
+
+        /// <summary>Write time and size of the file as last read or written here; null before the first read.</summary>
+        private Tuple<DateTime, long> _stamp;
 
         /// <summary>Set when something was wrong with the backup file on load; shown to the user.</summary>
         public string LoadProblem { get; private set; }
@@ -39,12 +47,68 @@ namespace HelloCleanUp.Core
 
         public BackupStore()
         {
+            RefreshForReading();
+        }
+
+        // ---------------------------------------------------------------- several copies of the program
+
+        private sealed class Release : IDisposable
+        {
+            private readonly Mutex _mutex;
+            public Release(Mutex mutex) { _mutex = mutex; }
+            public void Dispose() { if (_mutex != null) { _mutex.ReleaseMutex(); _mutex.Dispose(); } }
+        }
+
+        /// <summary>Keeps other copies of the program away from the file until disposed.</summary>
+        private static IDisposable Exclusive()
+        {
+            Mutex mutex;
+            try { mutex = new Mutex(false, @"Global\HelloCleanUp.backup"); }
+            catch (UnauthorizedAccessException) { return new Release(null); } // made by an account we can't share it with
+            try
+            {
+                if (mutex.WaitOne(15000)) return new Release(mutex);
+            }
+            catch (AbandonedMutexException)
+            {
+                return new Release(mutex); // the other copy was killed; the file itself is always replaced atomically
+            }
+            mutex.Dispose();
+            throw new IOException("файл бэкапа занят другой копией программы");
+        }
+
+        private static Tuple<DateTime, long> Stamp()
+        {
+            var f = new FileInfo(FilePath);
+            return f.Exists ? Tuple.Create(f.LastWriteTimeUtc, f.Length) : null;
+        }
+
+        private bool Changed()
+        {
+            var now = Stamp();
+            return now != null && !now.Equals(_stamp); // a deleted file keeps what is in memory: the next write brings it back
+        }
+
+        /// <summary>Reads the file if another copy of the program has changed it. Call inside Exclusive().</summary>
+        private void Refresh()
+        {
+            if (!Changed()) return;
+            var previous = _stamp;
+            _stamp = Stamp(); // before reading: a change made meanwhile is noticed next time; migration in Load moves it on
             Load();
+            if (_unreadable) _stamp = previous; // try again on the next use
+        }
+
+        private void RefreshForReading()
+        {
+            if (!Changed()) return;
+            try { using (Exclusive()) Refresh(); }
+            catch (IOException) { /* busy: what is in memory is good enough to show */ }
         }
 
         private void Load()
         {
-            if (!File.Exists(FilePath)) return;
+            _unreadable = false;
 
             string[] lines;
             try
@@ -58,6 +122,8 @@ namespace HelloCleanUp.Core
                 return;
             }
 
+            _items.Clear();
+            _order.Clear();
             int bad = 0;
             foreach (var line in lines)
             {
@@ -136,17 +202,23 @@ namespace HelloCleanUp.Core
                 File.Replace(tmp, FilePath, null, true); // atomic: backup.txt is never missing
             else
                 File.Move(tmp, FilePath);
+            _stamp = Stamp();
         }
 
         public bool Has(string key)
         {
-            lock (_lock) return _items.ContainsKey(key);
+            lock (_lock)
+            {
+                RefreshForReading();
+                return _items.ContainsKey(key);
+            }
         }
 
         public string Get(string key)
         {
             lock (_lock)
             {
+                RefreshForReading();
                 string v;
                 return _items.TryGetValue(key, out v) ? v : null;
             }
@@ -156,7 +228,9 @@ namespace HelloCleanUp.Core
         public void RememberOnce(string key, string originalValue)
         {
             lock (_lock)
+            using (Exclusive())
             {
+                Refresh();
                 if (_items.ContainsKey(key)) return;
                 _items[key] = originalValue;
                 _order.Add(key);
@@ -176,7 +250,9 @@ namespace HelloCleanUp.Core
         public void Forget(string key)
         {
             lock (_lock)
+            using (Exclusive())
             {
+                Refresh();
                 if (_items.Remove(key))
                 {
                     _order.RemoveAll(k => string.Equals(k, key, StringComparison.OrdinalIgnoreCase));
@@ -188,12 +264,23 @@ namespace HelloCleanUp.Core
         /// <summary>All stored keys, newest first — the order to undo them in.</summary>
         public IList<string> KeysNewestFirst()
         {
-            lock (_lock) return Enumerable.Reverse(_order).ToList();
+            lock (_lock)
+            {
+                RefreshForReading();
+                return Enumerable.Reverse(_order).ToList();
+            }
         }
 
         public int Count
         {
-            get { lock (_lock) return _items.Count; }
+            get
+            {
+                lock (_lock)
+                {
+                    RefreshForReading();
+                    return _items.Count;
+                }
+            }
         }
     }
 }

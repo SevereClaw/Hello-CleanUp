@@ -273,6 +273,83 @@
         </Setter>
     </Style>
 
+    <!-- ============================================================ load list: one program per row -->
+    <Style x:Key="LoadListBox" TargetType="ListBox">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+        <Setter Property="ScrollViewer.CanContentScroll" Value="False" />
+        <Setter Property="ItemContainerStyle">
+            <Setter.Value>
+                <Style TargetType="ListBoxItem">
+                    <Setter Property="Cursor" Value="Hand" />
+                    <Setter Property="AutomationProperties.Name" Value="{Binding Title}" />
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="ListBoxItem">
+                                <Border x:Name="Row" Background="{StaticResource Card}" BorderBrush="{StaticResource Line}" BorderThickness="1"
+                                        CornerRadius="3" Margin="0,0,10,6" Padding="16,9">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="86" />
+                                            <ColumnDefinition Width="96" />
+                                            <ColumnDefinition Width="112" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Title}" FontFamily="{StaticResource UiFont}" FontSize="14"
+                                                       Foreground="{StaticResource Text}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock x:Name="Note" Text="{Binding Note}" FontFamily="{StaticResource UiFont}" FontSize="12" Margin="0,2,0,0"
+                                                       Foreground="{StaticResource Muted}" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                            <TextBlock x:Name="CpuValue" Text="{Binding Cpu}" FontFamily="{StaticResource MonoFont}" FontSize="14"
+                                                       Foreground="{StaticResource Text}" HorizontalAlignment="Right" />
+                                            <TextBlock Text="процессор" FontFamily="{StaticResource UiFont}" FontSize="11" Foreground="{StaticResource Muted}" HorizontalAlignment="Right" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                            <TextBlock x:Name="MemoryValue" Text="{Binding Memory}" FontFamily="{StaticResource MonoFont}" FontSize="14"
+                                                       Foreground="{StaticResource Text}" HorizontalAlignment="Right" />
+                                            <TextBlock Text="память" FontFamily="{StaticResource UiFont}" FontSize="11" Foreground="{StaticResource Muted}" HorizontalAlignment="Right" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="3" VerticalAlignment="Center">
+                                            <TextBlock x:Name="IoValue" Text="{Binding Io}" FontFamily="{StaticResource MonoFont}" FontSize="14"
+                                                       Foreground="{StaticResource Text}" HorizontalAlignment="Right" />
+                                            <TextBlock Text="чтение/запись" FontFamily="{StaticResource UiFont}" FontSize="11" Foreground="{StaticResource Muted}" HorizontalAlignment="Right" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="Row" Property="Background" Value="{StaticResource CardHover}" />
+                                    </Trigger>
+                                    <Trigger Property="IsSelected" Value="True">
+                                        <Setter TargetName="Row" Property="Background" Value="{StaticResource CardHover}" />
+                                        <Setter TargetName="Row" Property="BorderBrush" Value="{StaticResource Pink}" />
+                                    </Trigger>
+                                    <DataTrigger Binding="{Binding IsHeavy}" Value="True">
+                                        <Setter TargetName="Note" Property="Foreground" Value="{StaticResource Pink}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding CpuHeavy}" Value="True">
+                                        <Setter TargetName="CpuValue" Property="Foreground" Value="{StaticResource Blood}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding MemoryHeavy}" Value="True">
+                                        <Setter TargetName="MemoryValue" Property="Foreground" Value="{StaticResource Blood}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding IoHeavy}" Value="True">
+                                        <Setter TargetName="IoValue" Property="Foreground" Value="{StaticResource Blood}" />
+                                    </DataTrigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </Style>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- ============================================================ thin scrollbars -->
     <Style TargetType="ScrollBar">
         <Setter Property="Width" Value="8" />

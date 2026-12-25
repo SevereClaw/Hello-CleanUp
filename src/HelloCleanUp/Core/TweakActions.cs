@@ -39,6 +39,13 @@ namespace HelloCleanUp.Core
             return new RegAction(hive, path, name, RegistryValueKind.DWord, value);
         }
 
+        public static RegAction Binary(string fullPath, string name, byte[] value)
+        {
+            RegistryHive hive; string path;
+            Split(fullPath, out hive, out path);
+            return new RegAction(hive, path, name, RegistryValueKind.Binary, value);
+        }
+
         private static void Split(string full, out RegistryHive hive, out string path)
         {
             var i = full.IndexOf('\\');
@@ -64,7 +71,17 @@ namespace HelloCleanUp.Core
                     : "reg|HKU\\" + UserContext.Sid + "\\" + _path + "|" + _name;
             }
         }
-        public override string ToString() { return HiveName + "\\" + _path + " → " + _name + " = " + _value; }
+        public override string ToString() { return HiveName + "\\" + _path + " → " + _name + " = " + Show(_value); }
+
+        /// <summary>The value as it is now; null when there is none.</summary>
+        public object Current()
+        {
+            RegistryValueKind kind;
+            return Read(out kind);
+        }
+
+        /// <summary>True when the original value is remembered, i.e. Hello CleanUp changed it.</summary>
+        public bool HasBackup(BackupStore backup) { return backup.Has(Key); }
 
         private RegistryKey OpenBase()
         {
@@ -93,6 +110,11 @@ namespace HelloCleanUp.Core
             {
                 try { return Convert.ToInt64(v, CultureInfo.InvariantCulture) == Convert.ToInt64(_value, CultureInfo.InvariantCulture); }
                 catch { return false; }
+            }
+            if (_kind == RegistryValueKind.Binary)
+            {
+                var bytes = v as byte[];
+                return bytes != null && bytes.SequenceEqual((byte[])_value);
             }
             return string.Equals(Convert.ToString(v, CultureInfo.InvariantCulture),
                                  Convert.ToString(_value, CultureInfo.InvariantCulture), StringComparison.Ordinal);
