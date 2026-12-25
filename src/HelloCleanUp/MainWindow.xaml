@@ -72,6 +72,8 @@
                                      GroupName="Nav" Checked="OnNav" />
                         <RadioButton x:Name="NavApps" Style="{StaticResource NavItem}" Tag="&#xE71D;" Content="Приложения"
                                      GroupName="Nav" Checked="OnNav" />
+                        <RadioButton x:Name="NavLoad" Style="{StaticResource NavItem}" Tag="&#xE9D9;" Content="Нагрузка"
+                                     GroupName="Nav" Checked="OnNav" />
                         <RadioButton x:Name="NavLog" Style="{StaticResource NavItem}" Tag="&#xE81C;" Content="Журнал и откат"
                                      GroupName="Nav" Checked="OnNav" />
                     </StackPanel>
@@ -221,6 +223,60 @@
                         <Button x:Name="RemoveAppsButton" Style="{StaticResource PrimaryButton}" Content="Удалить" Click="OnRemoveApps" />
                     </StackPanel>
                 </Grid>
+            </Grid>
+
+            <!-- ==================================================== page: what loads the PC -->
+            <Grid x:Name="PageLoad" Grid.Row="1" Margin="40,4,40,0" Visibility="Collapsed">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <Grid Margin="0,0,0,16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource H1}" Text="Нагрузка" />
+                        <TextBlock Style="{StaticResource Sub}" Margin="0,4,20,0" MaxWidth="560" HorizontalAlignment="Left"
+                                   Text="Какие программы нагружают компьютер прямо сейчас — в среднем за последние 30 секунд. Выбери программу, чтобы узнать, что с ней делать." />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Bottom" Margin="0,0,28,0">
+                        <TextBlock Text="процессор" Style="{StaticResource Sub}" HorizontalAlignment="Right" />
+                        <TextBlock x:Name="LoadCpuText" Text="—" FontFamily="{StaticResource MonoFont}" FontSize="26"
+                                   Foreground="{StaticResource Text}" HorizontalAlignment="Right" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" VerticalAlignment="Bottom">
+                        <TextBlock x:Name="LoadMemoryLabel" Text="память" Style="{StaticResource Sub}" HorizontalAlignment="Right" />
+                        <TextBlock x:Name="LoadMemoryText" Text="—" FontFamily="{StaticResource MonoFont}" FontSize="26"
+                                   Foreground="{StaticResource Text}" HorizontalAlignment="Right" />
+                    </StackPanel>
+                </Grid>
+
+                <ListBox x:Name="LoadList" Grid.Row="1" Style="{StaticResource LoadListBox}" SelectionChanged="OnLoadSelected" />
+                <TextBlock x:Name="LoadEmptyText" Grid.Row="1" Style="{StaticResource Sub}" VerticalAlignment="Top" Text="Измеряю нагрузку…" />
+
+                <Border Grid.Row="2" Margin="0,12,0,0" Padding="16,12" Background="#100C12" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="3">
+                    <StackPanel>
+                        <TextBlock x:Name="LoadAdviceTitle" FontFamily="{StaticResource UiFont}" FontSize="14" FontWeight="SemiBold"
+                                   Foreground="{StaticResource Text}" TextTrimming="CharacterEllipsis" Text="Программа не выбрана" />
+                        <TextBlock x:Name="LoadAdviceText" Style="{StaticResource Sub}" Margin="0,4,0,0"
+                                   Text="Выбери программу в списке — здесь появится совет." />
+                        <WrapPanel Margin="0,12,0,0">
+                            <Button x:Name="LoadCloseButton" Style="{StaticResource GhostButton}" Content="Закрыть программу" Click="OnLoadClose" />
+                            <Button x:Name="LoadPriorityButton" Style="{StaticResource GhostButton}" Content="Снизить приоритет" Click="OnLoadPriority" />
+                            <Button x:Name="LoadStartupButton" Style="{StaticResource GhostButton}" Content="Убрать из автозагрузки" Click="OnLoadStartup" />
+                            <Button x:Name="LoadFolderButton" Style="{StaticResource GhostButton}" Content="Показать файл" Click="OnLoadFolder" />
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+
+                <CheckBox x:Name="BackgroundCheck" Grid.Row="3" Style="{StaticResource StitchCheck}" IsChecked="False" Margin="0,14,0,18"
+                          Content="При закрытии окна оставаться возле часов и дальше предупреждать о нагрузке" />
             </Grid>
 
             <!-- ==================================================== page: log & rollback -->
