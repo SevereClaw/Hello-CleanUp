@@ -48,11 +48,19 @@ function Measure-Load([int]$seconds = 6) {
 }
 function Get-Burner($snapshot) { return $snapshot.Groups | Where-Object Image -eq 'HcuBurner.exe' | Select-Object -First 1 }
 
+# The CI runner itself may work at a low priority, and programs inherit it: start from "normal", as on a user's PC.
+function Start-Burner([string]$mode = 'normal') {
+  $x = Start-Process $burner $mode -PassThru
+  Write-Host "    HcuBurner запущен, приоритет от раннера: $($x.PriorityClass)"
+  $x.PriorityClass = 'Normal'
+  return $x
+}
+
 $app = $null
 $started = @()
 try {
   Write-Host '== измерение'
-  $p = Start-Process $burner -PassThru; $started += $p
+  $p = Start-Burner; $started += $p
   $s = Measure-Load
   $g = Get-Burner $s
   $expected = 200.0 / [Environment]::ProcessorCount
@@ -77,6 +85,7 @@ try {
 
   Write-Host '== приоритет'
   Check ($control.LowerPriority($g, $log) -eq 1) 'приоритет снижен'
+  Check ($control.LowerPriority($g, $log) -eq 0) 'уже сниженный второй раз не меняется'
   $p.Refresh(); Check ($p.PriorityClass -eq 'BelowNormal' -and $control.IsLowered($g)) 'Windows видит низкий приоритет'
   Check ($control.RestorePriority($g, $log) -eq 0) 'приоритет возвращён'
   $p.Refresh(); Check ($p.PriorityClass -eq 'Normal' -and -not $control.IsLowered($g)) 'Windows видит обычный приоритет'
@@ -84,7 +93,7 @@ try {
   Write-Host '== закрытие'
   Check ($control.RequestClose($g) -eq 1) 'окно попросили закрыться'
   Check ([HelloCleanUp.Core.ProcessControl]::WaitForExit($g.Processes, 8000)) 'программа закрылась сама'
-  $p = Start-Process $burner 'stubborn' -PassThru; $started += $p
+  $p = Start-Burner 'stubborn'; $started += $p
   $g = Get-Burner (Measure-Load 3)
   Check ($control.RequestClose($g) -eq 1) 'упрямое окно попросили закрыться'
   Check (-not [HelloCleanUp.Core.ProcessControl]::WaitForExit($g.Processes, 2000)) 'упрямая программа осталась'
@@ -123,7 +132,7 @@ try {
   Check (-not ([HelloCleanUp.Core.StartupApps]::FindFor($burner, $a) | Where-Object { -not $_.Enabled })) 'обе записи снова включены'
 
   Write-Host '== /load'
-  $p = Start-Process $burner -PassThru; $started += $p
+  $p = Start-Burner; $started += $p
   $cliLog = Join-Path $Out 'load.log'
   $cli = Start-Process $Exe "/load:6 /log:$cliLog" -Wait -PassThru
   Get-Content $cliLog -Encoding UTF8 | Write-Host
@@ -166,7 +175,7 @@ try {
 
   Write-Host '== работа возле часов'
   (Find $w AutomationIdProperty 'BackgroundCheck').GetCurrentPattern($toggle).Toggle()
-  $app.CloseMainWindow() | Out-Null
+  $app.Refresh(); $app.CloseMainWindow() | Out-Null
   Wait-For { -not (Get-Window) } 'окно спряталось' | Out-Null
   $app.Refresh(); Check (-not $app.HasExited) 'программа продолжает работать'
   $second = Start-Process $Exe -PassThru; $started += $second
